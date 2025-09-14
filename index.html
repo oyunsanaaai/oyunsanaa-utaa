@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Цаг агаар — 3 өдрийн мэдээ (Demo)</title>
+<style>
+  :root{
+    --bg1:#3a0f5a; /* deep purple */
+    --bg2:#7b2cbf; /* violet */
+    --card-bg: rgba(255,255,255,0.85);
+    --muted:#6b7280;
+    --good:#16a34a;
+    --warn:#f59e0b;
+    --bad:#dc2626;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, sans-serif;}
+  body{
+    background: linear-gradient(135deg,var(--bg1), var(--bg2));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    color:#0f172a;
+  }
+
+  .app {
+    width:100%;
+    max-width:920px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+    border-radius:16px;
+    padding:20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+    position:relative;
+    overflow:hidden;
+  }
+
+  /* header with date/time and search */
+  .top {
+    display:flex;
+    align-items:center;
+    gap:16px;
+    justify-content:space-between;
+    margin-bottom:18px;
+  }
+
+  .datetime {
+    color:white;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .big-date {
+    font-size:20px;
+    font-weight:700;
+    letter-spacing:0.2px;
+    color: #fff;
+  }
+  .small-time {
+    color: rgba(255,255,255,0.9);
+    font-size:14px;
+  }
+
+  .search {
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .search input{
+    padding:12px 14px;
+    border-radius:999px;
+    border:none;
+    outline:none;
+    min-width:260px;
+    font-size:14px;
+  }
+  .search button{
+    padding:10px 14px;
+    border-radius:10px;
+    border:none;
+    background:#60a5fa;
+    color:white;
+    cursor:pointer;
+    font-weight:600;
+  }
+
+  .content {
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:18px;
+  }
+
+  /* main card (today) */
+  .main-card{
+    background: var(--card-bg);
+    border-radius:12px;
+    padding:18px;
+    min-height:240px;
+    position:relative;
+    overflow:visible;
+  }
+  .main-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .city{
+    font-weight:700;
+    font-size:18px;
+  }
+  .cond{
+    font-size:14px;
+    color:var(--muted);
+  }
+  .temp-large{
+    font-size:54px;
+    font-weight:800;
+    margin:16px 0 6px;
+    color:#0b1220;
+  }
+  .meta {
+    display:flex;
+    gap:12px;
+    color:var(--muted);
+    font-weight:600;
+    font-size:13px;
+  }
+
+  /* small right column */
+  .side {
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .card {
+    background: var(--card-bg);
+    padding:12px;
+    border-radius:12px;
+  }
+  .aqi {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .aqi .level{font-weight:700;}
+  .forecast-grid{
+    display:flex;
+    gap:10px;
+    margin-top:12px;
+  }
+  .fcard{
+    background: rgba(255,255,255,0.9);
+    padding:10px;
+    border-radius:10px;
+    text-align:center;
+    min-width:100px;
+  }
+  .fday{font-weight:700;margin-bottom:6px;}
+  .ficon{font-size:22px;margin-bottom:6px;}
+  .ftemp{font-weight:700;color:#111;}
+
+  /* warning bar */
+  .warning {
+    margin-top:12px;
+    padding:10px 12px;
+    border-radius:10px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    background: linear-gradient(90deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03));
+    color: #92400e;
+    font-weight:700;
+  }
+
+  /* animation layers */
+  .anim-layer{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:2;
+  }
+  /* rain drops */
+  .raindrop{
+    position:absolute;
+    width:2px;height:14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.15));
+    border-radius:2px;
+    opacity:0.9;
+    transform:translateY(-120%);
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    to { transform:translateY(120vh); opacity:0; }
+  }
+
+  /* fog effect for 'smog' */
+  .fog{
+    position:absolute; left:0; right:0; top:20%; height:60%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.06));
+    filter: blur(6px);
+    opacity:0.12;
+    z-index:3;
+    pointer-events:none;
+  }
+
+  /* responsive */
+  @media (max-width:900px){
+    .content{ grid-template-columns: 1fr; }
+    .side{flex-direction:row;overflow:auto;padding-bottom:6px;}
+  }
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="anim-layer" id="animLayer"></div>
+    <div class="top">
+      <div class="datetime">
+        <div class="big-date" id="bigDate">Ням, Арван нэгдүгээр сар 1, 2025</div>
+        <div class="small-time" id="smallTime">12:00:00</div>
+      </div>
+
+      <div class="search">
+        <input id="cityInput" placeholder="Хотын нэрээ оруулна уу (жишээ: Улаанбаатар)" />
+        <button id="searchBtn">ХАЙХ</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="main-card">
+        <div class="main-top">
+          <div>
+            <div class="city" id="cityName">—</div>
+            <div class="cond" id="condText">—</div>
+          </div>
+          <div style="text-align:right">
+            <div id="weatherIcon" style="font-size:34px">🌤️</div>
+            <div style="font-size:13px;color:var(--muted)" id="timezoneLabel">Одоо</div>
+          </div>
+        </div>
+
+        <div class="temp-large" id="tempLarge">--°C</div>
+        <div class="meta">
+          <div>Чийгшил: <span id="hum">--%</span></div>
+          <div>Салхи: <span id="wind">-- м/с</span></div>
+          <div>Даралт: <span id="press">-- hPa</span></div>
+        </div>
+
+        <div id="mainNote" style="margin-top:14px;color:#0f172a;font-weight:600"></div>
+      </div>
+
+      <div class="side">
+        <div class="card">
+          <div style="font-weight:800;margin-bottom:6px">Агаарын чанар (AQI)</div>
+          <div class="aqi">
+            <div>
+              <div style="font-size:28px" id="aqiValue">—</div>
+              <div style="color:var(--muted);font-size:13px" id="aqiDesc">—</div>
+            </div>
+            <div id="aqiBadge" style="padding:8px 12px;border-radius:8px;font-weight:800">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:800">3 өдрийн урьдчилсан мэдээ</div>
+          <div class="forecast-grid" id="forecastGrid">
+            <!-- forecast cards injected here -->
+          </div>
+          <div id="warnBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ----- Date/time -----
+  const bigDateEl = document.getElementById('bigDate');
+  const smallTimeEl = document.getElementById('smallTime');
+
+  const monthNames = [
+    'Нэгдүгээр сар','Хоёрдугаар сар','Гуравдугаар сар','Дөрөвдүгээр сар',
+    'Тавдугаар сар','Зургадугаар сар','Долдугаар сар','Наймдугаар сар',
+    'Есдүгээр сар','Аравдугаар сар','Арван нэгдүгээр сар','Арван хоёрдугаар сар'
+  ];
+  const dayNames = ['Ням','Даваа','Мягмар','Лхагва','Пүрэв','Баасан','Бямба'];
+
+  function updateDateTime(){
+    const now = new Date();
+    const day = dayNames[now.getDay()];
+    const month = monthNames[now.getMonth()];
+    const d = now.getDate();
+    const y = now.getFullYear();
+    const hh = String(now.getHours()).padStart(2,'0');
+    const mm = String(now.getMinutes()).padStart(2,'0');
+    const ss = String(now.getSeconds()).padStart(2,'0');
+
+    bigDateEl.textContent = `${day}, ${month} ${d}, ${y}`;
+    smallTimeEl.textContent = `${hh}:${mm}:${ss}`;
+  }
+  setInterval(updateDateTime, 1000);
+  updateDateTime();
+
+  // ----- Demo weather (no API) -----
+  const icons = {
+    Clear:'☀️', Clouds:'⛅', Rain:'🌧️', Snow:'❄️', Mist:'🌫️', Smoke:'💨'
+  };
+  const qualityMap = [
+    {lvl:'Сайн', badge:'Сайн 🌱', color:'var(--good)'},
+    {lvl:'Дунд', badge:'Дунд 🙂', color:'var(--warn)'},
+    {lvl:'Хэвийн бус', badge:'Хэвийн бус 😐', color:'#b45309'},
+    {lvl:'Муу', badge:'Муу ⚠️', color:'var(--bad)'},
+    {lvl:'Маш муу', badge:'Маш муу ☠️', color:'#6b021b'}
+  ];
+
+  // helper random
+  function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  // generate 3-day demo forecast
+  function genForecast(city){
+    // pick a "main" for today
+    const types = ['Clear','Clouds','Rain','Snow','Mist'];
+    const todayMain = rnd(types);
+    const next1 = rnd(types);
+    const next2 = rnd(types);
+
+    const days = ['Өнөөдөр','Маргааш','Нөгөөдөр'];
+    const mains = [todayMain, next1, next2];
+    const grid = document.getElementById('forecastGrid');
+    grid.innerHTML = '';
+
+    for(let i=0;i<3;i++){
+      const high = Math.floor(Math.random()*15) + (mains[i]==='Snow'? -5:10);
+      const low = high - (Math.floor(Math.random()*6)+3);
+      const f = document.createElement('div');
+      f.className = 'fcard';
+      f.innerHTML = `<div class="fday">${days[i]}</div>
+                     <div class="ficon">${icons[mains[i]]||'🌤️'}</div>
+                     <div class="ftemp">${high}° / ${low}°</div>`;
+      grid.appendChild(f);
+    }
+
+    return mains;
+  }
+
+  // set main display (today)
+  function setMain(city){
+    const mains = genForecast(city);
+    const main = mains[0];
+    const temp = Math.floor(Math.random()*20)+5;
+    const hum = Math.floor(Math.random()*60)+20;
+    const wind = (Math.random()*6+1).toFixed(1);
+    const press = Math.floor(Math.random()*25)+1000;
+
+    document.getElementById('cityName').textContent = city;
+    document.getElementById('condText').textContent = main === 'Clear' ? 'Тунгалаг' :
+                                                   main === 'Clouds' ? 'Үүлэрхэг' :
+                                                   main === 'Rain' ? 'Бороо' :
+                                                   main === 'Snow' ? 'Цастай' : 'Манантай';
+    document.getElementById('weatherIcon').textContent = icons[main] || '🌤️';
+    document.getElementById('tempLarge').textContent = `${temp}°C`;
+    document.getElementById('hum').textContent = `${hum}%`;
+    document.getElementById('wind').textContent = `${wind} м/с`;
+    document.getElementById('press').textContent = `${press} hPa`;
+
+    // AQI demo
+    const qIdx = Math.floor(Math.random()*qualityMap.length);
+    const q = qualityMap[qIdx];
+    document.getElementById('aqiValue').textContent = `${Math.floor(Math.random()*200)+10}`;
+    document.getElementById('aqiDesc').textContent = q.lvl;
+    const badge = document.getElementById('aqiBadge');
+    badge.textContent = q.badge;
+    badge.style.background = q.color;
+    badge.style.color = '#fff';
+
+    // warning if bad
+    const warnBox = document.getElementById('warnBox');
+    warnBox.innerHTML = '';
+    if(qIdx >= 3){
+      const w = document.createElement('div');
+      w.className = 'warning';
+      w.innerHTML = `⚠️  Анхаар: Агаарын чанар муу байна — ${q.badge}. Хүүхэд, өндөр настай болон астма-тэй хүмүүст аюултай.`;
+      warnBox.appendChild(w);
+    }
+
+    // animation
+    updateAnimation(main, qIdx);
+  }
+
+  // animation layer: rain or fog for smog
+  const animLayer = document.getElementById('animLayer');
+  function clearAnim(){ animLayer.innerHTML=''; animLayer.style.opacity='1'; }
+
+  function updateAnimation(main, qIdx){
+    clearAnim();
+    // if rain -> create raindrops
+    if(main === 'Rain'){
+      const count = 40;
+      for(let i=0;i<count;i++){
+        const d = document.createElement('div');
+        d.className='raindrop';
+        const left = Math.random()*100;
+        d.style.left = left + '%';
+        d.style.top = (Math.random()*10 - 20) + '%';
+        d.style.height = (10 + Math.random()*26) + 'px';
+        d.style.opacity = 0.6 + Math.random()*0.4;
+        d.style.animationDuration = (0.8 + Math.random()*1.2) + 's';
+        d.style.animationDelay = (Math.random()*1.5) + 's';
+        animLayer.appendChild(d);
+      }
+    } else if(main === 'Snow'){
+      // simple snow using raindrop but wider and slower
+      const count = 30;
+      for(let i=0;i<count;i++){
+        const s = document.createElement('div');
+        s.className='raindrop';
+        s.style.width = (6 + Math.random()*8) + 'px';
+        s.style.height = (6 + Math.random()*8) + 'px';
+        s.style.borderRadius = '50%';
+        s.style.left = (Math.random()*100) + '%';
+        s.style.top = (Math.random()*10 - 20) + '%';
+        s.style.background = 'rgba(255,255,255,0.9)';
+        s.style.animationDuration = (3 + Math.random()*4) + 's';
+        s.style.animationTimingFunction = 'linear';
+        animLayer.appendChild(s);
+      }
+    } else if(main === 'Mist' || main === 'Smoke'){
+      // fog overlay
+      const fog = document.createElement('div');
+      fog.className = 'fog';
+      animLayer.appendChild(fog);
+      // if smoke (bad AQI) make denser
+      if(qIdx >= 3) fog.style.opacity = 0.24;
+    } else {
+      // clear: subtle sun rays? we keep animLayer empty for clarity
+      animLayer.innerHTML = '';
+    }
+  }
+
+  // initial demo on load
+  function initDemo(){
+    const defaultCity = 'Улаанбаатар';
+    document.getElementById('cityInput').value = defaultCity;
+    setMain(defaultCity);
+  }
+
+  // search handler
+  document.getElementById('searchBtn').addEventListener('click', ()=>{
+    const c = document.getElementById('cityInput').value.trim();
+    if(!c){ alert('Хотын нэр оруулна уу!'); return; }
+    setMain(c);
+  });
+  document.getElementById('cityInput').addEventListener('keypress', function(e){
+    if(e.key === 'Enter') document.getElementById('searchBtn').click();
+  });
+
+  // load
+  initDemo();
+</script>
+</body>
+</html>
